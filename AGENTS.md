@@ -250,17 +250,20 @@ below.
   name as installed in the source system; the Git URL is only where the code
   comes from, so a URL deriving another name (including letter case) is not an
   error. `verifyExportEntry` checks one package so screens can report progress.
-  Import previews new/same/different/local rows without contacting remotes,
-  writes `index.set` under the listed package ID, pins the exported commit,
+  Import previews new/same/different/local rows without contacting remotes on
+  any system. Only development writes a list: elsewhere `importPackageList`
+  fails through `requireDevelopment` before any write, because test and
+  production take packages from development through Deployments. On development
+  it writes `index.set` under the listed package ID, pins the exported commit,
   never overwrites a local package, changes a different version only with
   explicit overwrite, and may synchronize the imported packages once. Import
   does not opt into replacing displaced local work; only the explicit
-  non-preview synchronization command requests recovery on development. On
-  development an installed imported or unchanged package without a Git remote
-  gets `origin` set to the listed source, so it can be fetched, pushed and
-  exported again. Dependencies ignore platform `the8020/*` packages and never
-  block export: `missingDependencies` reports listed packages whose dependencies
-  the list lacks (`packages.export --check` and a blocked export return them as
+  non-preview synchronization command requests recovery on development. An
+  installed imported or unchanged package without a Git remote gets `origin` set
+  to the listed source, so it can be fetched, pushed and exported again.
+  Dependencies ignore platform `the8020/*` packages and never block export:
+  `missingDependencies` reports listed packages whose dependencies the list
+  lacks (`packages.export --check` and a blocked export return them as
   `missing_dependencies`), and `withDependencies` appends missing ones
   transitively (`packages.export --with-dependencies`).
 - `src/dependencies.ts` derives a package's dependencies from its code: other

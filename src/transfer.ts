@@ -35,7 +35,7 @@ export type PackageListFile = z.infer<typeof packageListFile>;
 /** The subset of the authorized packages API used by transfer. */
 export type TransferApi = Pick<
   typeof packages,
-  | "isDevelopment"
+  | "requireDevelopment"
   | "index"
   | "repository"
   | "source"
@@ -312,12 +312,17 @@ async function importEntry(
   return { ...item, outcome: "imported" };
 }
 
-/** Write the selected list entries to the desired index, optionally installing them. */
+/**
+ * Write the selected list entries to the desired index, optionally installing
+ * them. Only development accepts a list; test and production take packages
+ * from their development system through Deployments.
+ */
 export async function importPackageList(
   file: PackageListFile,
   options: ImportOptions = {},
   api: TransferApi = packages,
 ): Promise<ImportOutcome[]> {
+  await api.requireDevelopment();
   const selected = options.packages ? new Set(options.packages) : undefined;
   const outcomes: ImportOutcome[] = [];
   for (const item of await previewImport(file, api)) {
@@ -364,7 +369,6 @@ export async function importPackageList(
   }
   // Installed packages keep their Git remote so they can be fetched, pushed
   // and exported again; unchanged packages get a missing remote on re-import.
-  if (!await api.isDevelopment()) return outcomes;
   for (const item of outcomes) {
     if (item.outcome !== "imported" && item.code !== "same") continue;
     try {

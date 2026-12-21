@@ -126,6 +126,7 @@ export async function resolvePackageSelection(
 export const packages = {
   ...kernel.packages,
   isDevelopment,
+  requireDevelopment,
   async list<
     Result extends { package_id: string; description?: string } = {
       package_id: string;
