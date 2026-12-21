@@ -28,12 +28,15 @@ interface FakePackage {
   absent?: boolean;
 }
 
-function fakeApi(packages: Record<string, FakePackage>) {
+function fakeApi(packages: Record<string, FakePackage>, development = true) {
   const calls: string[] = [];
   const bySource = (source: string) =>
     Object.entries(packages).find(([, item]) => item.remote === source);
   const api = {
-    isDevelopment: () => Promise.resolve(true),
+    requireDevelopment: () =>
+      development
+        ? Promise.resolve()
+        : Promise.reject(new Error("development required")),
     index: {
       list: () =>
         Promise.resolve(
@@ -392,6 +395,27 @@ Deno.test("import keeps the listed name and reports local and installation failu
     })
   }`));
   assertEquals(calls.at(-1), "synchronize acme/Casing,acme/broken");
+});
+
+Deno.test("import writes nothing outside development; preview still works", async () => {
+  const { api, calls } = fakeApi({
+    "acme/a": {
+      index: { state: "retired" } as Partial<PackageIndex>,
+      remote: "https://git.example/acme/a.git",
+    },
+  }, false);
+  const file = list({
+    package: "acme/a",
+    source: "https://git.example/other/a.git",
+    commit: c(1),
+  });
+  await assertRejects(
+    () => importPackageList(file, { overwrite: true, install: true }, api),
+    Error,
+    "development required",
+  );
+  assertEquals(calls, []);
+  assertEquals((await previewImport(file, api)).length, 1);
 });
 
 Deno.test("export requires at least one package", async () => {
