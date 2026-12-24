@@ -42,9 +42,19 @@ Deno.test("program manifests parse TOML and reject invalid UUI flags", async () 
     }
     await Deno.writeTextFile(
       path,
-      'schema = 1\ndescription = "Default entrypoint"\nentrypoint = ""\n',
+      'schema = 1\ndescription = "Default entrypoint"\nentrypoint = ""\n[scaling]\nworker_keep_alive = "1m30.5s"\nmaximum_workers = 0\nconcurrency_per_worker = 2\n[placement]\nsandbox_group = ""\nworkers_per_sandbox = 16\n',
     );
-    assertEquals((await readProgramManifest(path)).entrypoint, "program.ts");
+    const manifest = await readProgramManifest(path);
+    assertEquals(manifest.entrypoint, "program.ts");
+    assertEquals(manifest.scaling, {
+      worker_keep_alive: "1m30.5s",
+      maximum_workers: 0,
+      concurrency_per_worker: 2,
+    });
+    assertEquals(manifest.placement, {
+      sandbox_group: "",
+      workers_per_sandbox: 16,
+    });
     await Deno.writeTextFile(
       path,
       'schema = 1\ndescription = "Shortcuts"\nuui = true\nshortcut = "xy11"\n',
@@ -66,6 +76,14 @@ Deno.test("program manifests parse TOML and reject invalid UUI flags", async () 
         "uui = true\nuui = false",
         "uui = yes",
         "unknown = true",
+        "scaling.worker_keep_alive = 90",
+        'scaling.worker_keep_alive = "-1s"',
+        'scaling.worker_keep_alive = "3"',
+        "scaling.concurrency_per_worker = 0",
+        "scaling.maximum_workers = -1",
+        "scaling.minimum_workers = 0",
+        "placement.workers_per_sandbox = 1.0",
+        'placement.sandbox_group = " bad"',
         'shortcut = ""',
         'shortcut = "has spaces"',
         'shortcut = "-BAD"',

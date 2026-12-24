@@ -199,6 +199,11 @@ below.
   and default layout metadata. It reads bounded real TOML without importing
   program code. `listPrograms()` enriches native ready executable records; UUI
   discovery and loading share `readProgramManifest`.
+- Program manifests accept strict `[scaling]` (`concurrency_per_worker`,
+  `maximum_workers`, `worker_keep_alive`) and `[placement]` (`sandbox_group`,
+  `workers_per_sandbox`). Counts are positive integers except maximum 0 means
+  unlimited. Keepalive uses service duration units, including `"0s"`. Native
+  execution owns defaults and limits; discovery and UUI remain independent.
 - Program manifests may declare `shortcut`: 1–20 ASCII letters, digits, `_` or
   `-`, starting with a letter or digit. Metadata exposes uppercase codes;
   matching is case-insensitive. Standalone first-party UUI programs declare

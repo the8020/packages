@@ -1,3 +1,4 @@
+import { z } from "/p/the8020/db/fields.ts";
 import { metadataText } from "./localization.ts";
 import { programShortcut } from "./types/program.ts";
 import {
@@ -7,10 +8,48 @@ import {
 // @deno-types="./vendor/smol-toml.ts"
 import { parse } from "./vendor/smol-toml.js";
 
+const count = z.bigint().nonnegative().max(BigInt(Number.MAX_SAFE_INTEGER));
+const scalingSchema = z.strictObject({
+  concurrency_per_worker: count.positive().transform(Number).optional(),
+  maximum_workers: count.transform(Number).optional(),
+  worker_keep_alive: z.string().refine(validDuration).optional(),
+}).optional();
+const placementSchema = z.strictObject({
+  sandbox_group: z.string().refine((value) =>
+    value.trim() === value && !value.includes("\0") &&
+    new TextEncoder().encode(value).length <= 256
+  ).optional(),
+  workers_per_sandbox: count.positive().transform(Number).optional(),
+}).optional();
+
+// Match service duration units, including compound durations and zero idle time.
+function validDuration(value: string): boolean {
+  const units: Record<string, number> = {
+    ns: 1,
+    us: 1000,
+    "µs": 1000,
+    "μs": 1000,
+    ms: 1e6,
+    s: 1e9,
+    m: 60e9,
+    h: 3600e9,
+  };
+  let total = 0;
+  const part = /(\d+(?:\.\d*)?|\.\d+)(ns|us|µs|μs|ms|s|m|h)/y;
+  while (part.lastIndex < value.length) {
+    const match = part.exec(value);
+    if (!match) return false;
+    total += Number(match[1]) * units[match[2]!]!;
+  }
+  return value.length > 0 && Number.isSafeInteger(total);
+}
+
 export interface ProgramManifest {
   schema: 1;
   description: string;
   entrypoint: string;
+  scaling?: z.infer<typeof scalingSchema>;
+  placement?: z.infer<typeof placementSchema>;
   defaultLayout?: string;
   discoverable: boolean;
   uui: boolean;
@@ -122,6 +161,8 @@ export async function readProgramManifest(
     uui = false,
     shortcut,
   } = source;
+  const scaling = scalingSchema.safeParse(source.scaling);
+  const placement = placementSchema.safeParse(source.placement);
   const entrypoint = declaredEntrypoint === ""
     ? "program.ts"
     : declaredEntrypoint;
@@ -130,6 +171,7 @@ export async function readProgramManifest(
     description.trim().length === 0 || typeof entrypoint !== "string" ||
     !safeRelativePath(entrypoint) || typeof discoverable !== "boolean" ||
     typeof uui !== "boolean" ||
+    !scaling.success || !placement.success ||
     (shortcut !== undefined && !programShortcut.safeParse(shortcut).success) ||
     (defaultLayout !== undefined &&
       (typeof defaultLayout !== "string" ||
@@ -139,6 +181,8 @@ export async function readProgramManifest(
         "schema",
         "description",
         "entrypoint",
+        "scaling",
+        "placement",
         "default_layout",
         "discoverable",
         "uui",
@@ -152,6 +196,8 @@ export async function readProgramManifest(
     schema: 1,
     description,
     entrypoint,
+    ...(scaling.data && { scaling: scaling.data }),
+    ...(placement.data && { placement: placement.data }),
     defaultLayout: defaultLayout || undefined,
     discoverable,
     uui,
